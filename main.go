@@ -3,12 +3,15 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
+	"net/http"
 	"os"
+	"time"
 
 	"github.com/ita-novator/sqlite-vac-cli/internal/sqlite"
 	"github.com/ita-novator/sqlite-vac-cli/internal/vacuum"
@@ -26,6 +29,7 @@ func run(args []string, stdout io.Writer) error {
 	fs.SetOutput(stdout)
 	pages := fs.Int("pages", 200, "maximum number of free pages to release")
 	binary := fs.String("sqlite", "sqlite3", "path to the sqlite3 shell")
+	post := fs.String("post", "", "HTTP endpoint that receives the JSON report")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -51,5 +55,23 @@ func run(args []string, stdout io.Writer) error {
 		return err
 	}
 	fmt.Fprintf(stdout, "%s\n", encoded)
+
+	if *post != "" {
+		return send(*post, encoded)
+	}
+	return nil
+}
+
+// send posts the report to a collector and rejects non 2xx answers.
+func send(endpoint string, body []byte) error {
+	client := &http.Client{Timeout: 5 * time.Second}
+	resp, err := client.Post(endpoint, "application/json", bytes.NewReader(body))
+	if err != nil {
+		return fmt.Errorf("post report: %w", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode > 299 {
+		return fmt.Errorf("post report: unexpected status %s", resp.Status)
+	}
 	return nil
 }
