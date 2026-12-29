@@ -55,7 +55,7 @@ $ ./vac app.db --pages 50 | jq '.reclaimed_bytes'
 204800
 ```
 
-Errors go to stderr with a `vac:` prefix and exit status 1.
+Errors go to stderr with a `vac:` prefix.
 
 ## Project layout
 
@@ -78,3 +78,8 @@ The tests use a fake runner, so the suite runs without a sqlite3 binary.
 
 Incremental vacuum only shrinks the freelist; it never rewrites live pages.
 Run it in a loop or raise `--pages` when the database is mostly free pages.
+
+## Exit codes
+
+`0` on success and `1` for a usage error, a missing sqlite3 binary, a database
+without incremental auto vacuum, or a failed HTTP post.
